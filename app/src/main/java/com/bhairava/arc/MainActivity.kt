@@ -41,9 +41,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val taskXp = intent.getIntExtra("XP", 5)
 
         setContent {
-            var totalXp by remember { mutableStateOf(1143) }
-            var todayXp by remember { mutableStateOf(50) }
-            var streak by remember { mutableStateOf(87) }
+            var totalXp by remember { mutableStateOf(0) }
+            var todayXp by remember { mutableStateOf(0) }
+            var streak by remember { mutableStateOf(0) }
             var tasks by remember { mutableStateOf(ArcDefaults.initialTasks()) }
             var activeMode by remember { mutableStateOf(mode) }
             var showCancelDialog by remember { mutableStateOf(false) }
