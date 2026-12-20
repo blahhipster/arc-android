@@ -21,6 +21,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.bhairava.arc.data.ArcStorage
 import com.bhairava.arc.data.ArcDefaults
 import com.bhairava.arc.data.ArcTask
 import com.bhairava.arc.data.ArcTier
@@ -39,19 +40,28 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
         val taskTitle = intent.getStringExtra("TASK_TITLE") ?: "Task"
         val durationMins = intent.getIntExtra("DURATION_MINS", 10)
         val taskXp = intent.getIntExtra("XP", 5)
+        val storage = ArcStorage(this)
+        storage.checkDailyReset()
 
         setContent {
-            var totalXp by remember { mutableStateOf(0) }
-            var todayXp by remember { mutableStateOf(0) }
-            var streak by remember { mutableStateOf(0) }
-            var tasks by remember { mutableStateOf(ArcDefaults.initialTasks()) }
+            var totalXp by remember { mutableStateOf(storage.totalXp) }
+            var todayXp by remember { mutableStateOf(storage.todayXp) }
+            var streak by remember { mutableStateOf(storage.streak) }
+            var tasks by remember {
+                            val savedDone = storage.completedTaskIds
+                            mutableStateOf(
+                    ArcDefaults.initialTasks().map { task ->
+                        task.copy(isCompleted = savedDone.contains(task.id))
+                    }
+                )
+            }
             var activeMode by remember { mutableStateOf(mode) }
             var showCancelDialog by remember { mutableStateOf(false) }
 
             val tier = ArcTier.forXp(totalXp)
             val pickBossImage = rememberLauncherForActivityResult(
                 ActivityResultContracts.GetContent()
-            ) { /* Save URI per tier in DataStore */ }
+            ) { uri -> uri?.let { storage.saveBossImageUri(tier, it.toString()) } }
 
             Surface(modifier = Modifier.fillMaxSize(), color = ArcBg) {
                 when (activeMode) {
@@ -68,11 +78,15 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                         onComplete = {
                             totalXp += taskXp
                             todayXp += taskXp
+                            storage.totalXp = totalXp
+                            storage.todayXp = todayXp
                             activeMode = "HOME"
                         },
                         onSnooze = {
                             totalXp -= 5
                             todayXp -= 5
+                            storage.totalXp = totalXp
+                            storage.todayXp = todayXp
                             activeMode = "HOME"
                         },
                         onCancelRequest = { showCancelDialog = true }
@@ -92,6 +106,9 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                                     it.copy(isCompleted = true)
                                 } else it
                             }
+                            storage.totalXp = totalXp
+                            storage.todayXp = todayXp
+                            storage.completedTaskIds = tasks.filter { it.isCompleted }.map { it.id }.toSet()
                         }
                     )
                 }
@@ -111,6 +128,8 @@ class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
                             TextButton(onClick = {
                                 totalXp -= taskXp * 2
                                 todayXp -= taskXp * 2
+                                storage.totalXp = totalXp
+                                storage.todayXp = todayXp
                                 showCancelDialog = false
                                 activeMode = "HOME"
                             }) { Text("CANCEL TASK", color = Color(0xFFEF4444)) }
